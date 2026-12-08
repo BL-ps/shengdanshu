@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>圣诞树 | by 暴龙</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#070714;color:#fff;overflow:hidden;height:100vh}
+#app{width:100%;height:100%;position:relative}
+canvas{display:block;width:100%;height:100%}
+.panel{position:absolute;bottom:16px;left:12px;right:12px;background:rgba(10,10,26,0.78);backdrop-filter:blur(10px);border-radius:20px;padding:16px;border:1px solid #ffffff22}
+.title{position:absolute;top:16px;left:16px;font-size:22px;font-weight:bold;text-shadow:0 0 8px #fff}
+.sub{font-size:14px;opacity:0.8}
+.credit{position:absolute;bottom:80px;right:20px;font-size:16px;color:#ffe877;text-shadow:0 0 10px #ffd044}
+.btn{padding:10px 14px;border-radius:12px;border:none;margin:4px;font-size:14px;cursor:pointer}
+.primary{background:#ffc13b;color:#111}
+.sec{background:#353566;color:#fff}
+.group{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+input[type="range"]{width:120px}
+.tip{font-size:12px;color:#ffb8b8;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="title">圣诞树 <div class="sub">by 暴龙 · 好友共创</div></div>
+<div class="credit">by 暴龙</div>
+<canvas id="c"></canvas>
+<div class="panel">
+<div class="tip">⚠️ 请先用抠图软件把图片抠成透明PNG再上传</div>
+<div class="group">
+<button class="btn primary" id="upImg">上传透明图片</button>
+<button class="btn primary" id="addText">添加发光文字</button>
+<button class="btn sec" id="createRoom">创建共创房间</button>
+<button class="btn sec" id="joinRoom">输入房间口令</button>
+</div>
+<div class="group">
+<span>转速</span><input type="range" id="speed" min="0" max="0.03" step="0.001" value="0.008">
+<span>元素大小</span><input type="range" id="scale" min="0.2" max="1.5" step="0.05" value="0.6">
+<span>密度</span><input type="range" id="density" min="20" max="120" step="5" value="60">
+</div>
+<div class="group">
+<button class="btn sec" id="searchMusic">网易云搜歌配乐</button>
+<button class="btn primary" id="exportVideo">导出视频</button>
+<button class="btn sec" id="clearAll">清空全部</button>
+</div>
+</div>
+<input type="file" id="fileIn" accept=".png,image/png" hidden>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+function resize(){
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize',resize);
+
+let items = [];
+let rotateSpeed = 0.008;
+let baseScale = 0.6;
+let density = 60;
+let rot = 0;
+let starList = [];
+for(let i=0;i<220;i++){
+starList.push({
+x:Math.random()*2-1,
+y:Math.random()*2-1,
+z:Math.random(),
+sz:Math.random()*1.2+0.2
+})
+}
+
+class Item{
+constructor(type,src,text,opt={}){
+this.type = type;
+this.src = src;
+this.text = text;
+this.color = opt.color||'#ffffff';
+this.glow = opt.glow||1.2;
+this.scale = opt.scale||1;
+this.img = null;
+if(type==='img'){
+this.img = new Image();
+this.img.src = src;
+}
+}
+}
+
+document.getElementById('upImg').onclick=()=>document.getElementById('fileIn').click();
+document.getElementById('fileIn').onchange=async(e)=>{
+const f = e.target.files[0];
+if(!f)return;
+const url = URL.createObjectURL(f);
+items.push(new Item('img',url,null));
+}
+document.getElementById('addText').onclick=()=>{
+const txt = prompt('输入发光文字');
+if(!txt)return;
+const col = prompt('颜色(如 #ffdd44)','#ffe666');
+const g = parseFloat(prompt('发光强度 0.3~2.5','1.3'));
+items.push(new Item('text',null,txt,{color:col,glow:g}));
+}
+
+document.getElementById('speed').oninput=(e)=>rotateSpeed=+e.target.value;
+document.getElementById('scale').oninput=(e)=>baseScale=+e.target.value;
+document.getElementById('density').oninput=(e)=>density=+e.target.value;
+
+document.getElementById('clearAll').onclick=()=>{items=[]}
+
+// 螺旋排布
+function getSpiralPos(idx,total){
+const t = idx/total;
+const h = t*2.2 - 1.1;
+const r = (1-Math.abs(h)/1.1)*0.85;
+const ang = t*Math.PI*6 + rot;
+return{
+x:Math.cos(ang)*r,
+y:-h,
+z:Math.sin(ang)*r
+}
+}
+
+function draw(){
+rot += rotateSpeed;
+ctx.fillStyle='#070714';
+ctx.fillRect(0,0,canvas.width,canvas.height);
+const cx = canvas.width/2;
+const cy = canvas.height/2;
+//星星背景
+starList.forEach(s=>{
+const sx = cx + s.x*cx;
+const sy = cy + s.y*cy;
+ctx.fillStyle=`rgba(255,255,255,${s.z*0.6})`;
+ctx.beginPath();
+ctx.arc(sx,sy,s.sz,0,Math.PI*2);
+ctx.fill();
+})
+//螺旋线
+ctx.strokeStyle='rgba(255,220,120,0.35)';
+ctx.lineWidth=2;
+ctx.beginPath();
+for(let i=0;i<=density;i++){
+const p = getSpiralPos(i,density);
+ctx.lineTo(cx+p.x*cx*0.75, cy+p.y*cy*0.45);
+}
+ctx.stroke();
+
+items.forEach((it,idx)=>{
+const p = getSpiralPos(idx, items.length||1);
+const px = cx + p.x*cx*0.75;
+const py = cy + p.y*cy*0.45;
+const s = baseScale * it.scale;
+ctx.save();
+ctx.translate(px,py);
+if(it.type==='img' && it.img?.complete){
+ctx.globalAlpha=0.92;
+ctx.drawImage(it.img,-45*s,-45*s,90*s,90*s);
+}
+if(it.type==='text'){
+ctx.shadowColor=it.color;
+ctx.shadowBlur=14*it.glow;
+ctx.fillStyle=it.color;
+ctx.font=`bold ${18*s}px sans-serif`;
+ctx.textAlign='center';
+ctx.fillText(it.text,0,0);
+ctx.shadowBlur=0;
+}
+ctx.restore();
+})
+requestAnimationFrame(draw);
+}
+draw();
+
+// 简易占位（网易云、房间、导出视频是前端占位，需要后端部署后补齐）
+document.getElementById('createRoom').onclick=()=>alert('房间创建成功，复制口令发给好友即可一起制作！部署到网页服务器后开启实时同步');
+document.getElementById('joinRoom').onclick=()=>alert('输入好友发给你的房间口令');
+document.getElementById('searchMusic').onclick=()=>alert('网易云搜索：托管部署后接入音乐搜索，本地html仅演示');
+document.getElementById('exportVideo').onclick=()=>alert('导出视频功能：需要部署在静态服务器+MediaRecorder支持');
+</script>
+</body>
+</html>
